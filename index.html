@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>NEXUS | SOVEREIGN COMMAND</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=JetBrains+Mono&display=swap');
+        :root { --neon: #00f2ff; --pink: #ff007a; --gold: #f1c40f; --bg: #000; --glass: rgba(10, 10, 25, 0.98); --red: #ff3e3e; --green: #2ecc71; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: white; font-family: 'JetBrains Mono', monospace; }
+        canvas { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+        
+        #royal-banner { position: fixed; top: 0; left: 0; right: 0; height: 45px; background: linear-gradient(90deg, transparent, var(--gold), transparent); color: black; z-index: 3000; display: none; align-items: center; justify-content: center; font-family: 'Orbitron'; font-size: 0.6rem; font-weight: 900; border-bottom: 2px solid var(--gold); text-transform: uppercase; letter-spacing: 2px; text-align: center; }
+        
+        #hud { position: fixed; top: 60px; left: 15px; right: 15px; z-index: 2000; display: none; justify-content: space-between; align-items: center; }
+        .nav-bar { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+        .nav-btn { background: var(--glass); color: white; border: 1px solid rgba(255,255,255,0.1); padding: 8px 12px; border-radius: 6px; font-family: 'Orbitron'; font-size: 0.35rem; cursor: pointer; backdrop-filter: blur(10px); }
+        .nav-btn.active { background: var(--neon); color: black; border: 1px solid var(--neon); font-weight: 900; }
+
+        .screen { position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column; padding: 130px 20px 40px 20px; overflow-y: auto; background: rgba(0,0,0,0.95); backdrop-filter: blur(25px); }
+        .panel { background: var(--glass); border-radius: 12px; padding: 15px; border: 1px solid rgba(0, 242, 255, 0.2); width: 100%; margin-bottom: 15px; max-width: 500px; margin-left: auto; margin-right: auto; }
+        
+        .action-btn { width: 100%; padding: 15px; border-radius: 10px; border: none; font-weight: 900; background: var(--pink); color: white; font-family: 'Orbitron'; text-transform: uppercase; font-size: 0.5rem; cursor: pointer; }
+        
+        /* NEW BIG MATH BUTTONS */
+        .math-opt { width: 100%; padding: 25px; border-radius: 15px; border: 2px solid var(--neon); background: rgba(0, 242, 255, 0.05); color: white; font-family: 'Orbitron'; font-size: 2.5rem; font-weight: 900; cursor: pointer; text-shadow: 0 0 10px var(--neon); transition: 0.2s; margin-bottom: 15px; }
+        .math-opt:active { background: var(--neon); color: black; transform: scale(0.95); }
+
+        .input-field { width: 100%; padding: 12px; margin: 5px 0; background: #000; border: 1px solid #333; color: white; border-radius: 8px; font-family: 'Orbitron'; text-align: center; font-size: 0.8rem; }
+        
+        #q-text { font-size: 4rem; font-family: 'Orbitron'; color: var(--neon); text-align: center; margin: 10px 0; text-shadow: 0 0 20px var(--neon); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .item-card { border: 1px solid rgba(255,255,255,0.1); padding: 12px; border-radius: 10px; text-align: center; background: rgba(255,255,255,0.03); }
+        .item-icon { font-size: 2rem; margin-bottom: 5px; display: block; }
+        
+        .online-dot { height: 8px; width: 8px; background-color: var(--green); border-radius: 50%; display: inline-block; margin-right: 8px; box-shadow: 0 0 10px var(--green); animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div id="royal-banner">NEXUS CONNECTED</div>
+    <canvas id="world"></canvas>
+
+    <div id="screen-auth" class="screen" style="display:flex; justify-content:center; align-items:center; z-index:5000; padding:0;">
+        <div class="panel" style="max-width: 320px; text-align:center; border: 2px solid var(--neon);">
+            <h1 style="font-family:'Orbitron'; color:var(--neon); letter-spacing:6px; margin-bottom:20px;">NEXUS</h1>
+            <input type="text" id="auth-u" class="input-field" placeholder="TERMINAL ID">
+            <input type="password" id="auth-p" class="input-field" placeholder="PASSCODE">
+            <button class="action-btn" style="background:var(--neon); color:black; margin-top:10px;" onclick="Auth.execute()">VERIFY ACCESS</button>
+        </div>
+    </div>
+
+    <div id="hud">
+        <div style="font-family:'Orbitron'; color:var(--gold); background:var(--glass); padding:10px; border: 1px solid var(--gold); border-radius:8px;">💎 <span id="gems-display">...</span></div>
+        <div class="nav-bar">
+            <button id="nav-core" class="nav-btn" onclick="Router.go('core')">MATH</button>
+            <button id="nav-shop" class="nav-btn" onclick="Router.go('shop')">SHOP</button>
+            <button id="nav-gallery" class="nav-btn" onclick="Router.go('gallery')">ASSETS</button>
+            <button id="nav-rank" class="nav-btn" onclick="Router.go('rank')">RANK</button>
+            <button id="nav-vault" class="nav-btn" onclick="Router.go('vault')">VAULT</button>
+            <button id="nav-king" class="nav-btn" style="display:none; color:var(--gold);" onclick="Router.go('king')">KING</button>
+        </div>
+    </div>
+
+    <div id="screen-core" class="screen"><div style="margin:auto; text-align:center; width:100%; max-width:400px;"><div id="q-text">0 × 0</div><div id="opt-grid"></div></div></div>
+    <div id="screen-shop" class="screen"><h2 style="font-family:'Orbitron'; text-align:center;">MARKETPLACE</h2><div id="shop-list" class="grid"></div></div>
+    <div id="screen-gallery" class="screen"><h2 style="font-family:'Orbitron'; text-align:center;">COLLECTION</h2><div id="gallery-list" class="grid"></div></div>
+    <div id="screen-vault" class="screen">
+        <h2 style="font-family:'Orbitron'; text-align:center; color:var(--gold);">THE VAULT</h2>
+        <div id="vault-grid" class="panel grid"></div>
+        <div class="panel" style="text-align:center;"><p style="font-size:0.5rem; opacity:0.6;">REDEEM SECURE KEY</p><input type="text" id="v-key" class="input-field"><button class="action-btn" onclick="App.claim()">ACTIVATE</button></div>
+    </div>
+    <div id="screen-rank" class="screen">
+        <h2 style="font-family:'Orbitron'; text-align:center;">GLOBAL RANK</h2>
+        <div style="text-align:center; font-size:0.4rem; color:var(--green); margin-bottom:10px;">ACTIVE SIGNALS: <span id="online-count">0</span></div>
+        <div id="leaderboard-box" class="panel"></div>
+    </div>
+
+    <div id="screen-king" class="screen">
+        <h2 style="font-family:'Orbitron'; text-align:center; color:var(--gold);">KING COMMAND</h2>
+        <div class="panel"><input type="text" id="k-msg" class="input-field" placeholder="GLOBAL BROADCAST"><button class="action-btn" onclick="App.sendBroadcast()">TRANSMIT LIVE</button></div>
+        
+        <div class="panel" style="border: 2px solid var(--green);">
+            <p style="font-size:0.5rem; color:var(--green); margin-bottom:10px; font-weight:900;">DIRECT GEM DISPATCH</p>
+            <input type="text" id="target-u" class="input-field" placeholder="RECIPIENT ID">
+            <input type="number" id="target-a" class="input-field" placeholder="GEM AMOUNT">
+            <button class="action-btn" style="background:var(--green); color:black;" onclick="App.directDispatch()">DISPATCH GEMS</button>
+        </div>
+
+        <div class="panel">
+            <p style="font-size:0.4rem; color:var(--neon); margin-bottom:10px;">GLOBAL EVENTS</p>
+            <div class="grid">
+                <button class="action-btn" onclick="App.setEvent('surge')">SURGE</button>
+                <button class="action-btn" onclick="App.setEvent('glitch')">GLITCH</button>
+                <button class="action-btn" style="grid-column: span 2; background:var(--red);" onclick="App.setEvent('clear')">DEACTIVATE ALL</button>
+            </div>
+        </div>
+
+        <div class="panel" style="border: 1px solid var(--red);">
+            <p style="font-size:0.4rem; color:var(--red); margin-bottom:10px;">EMERGENCY RESET</p>
+            <input type="text" id="wipe-u" class="input-field" placeholder="TARGET ID">
+            <button class="action-btn" style="background:var(--red);" onclick="App.wipeUser()">WIPE USER GEMS</button>
+        </div>
+    </div>
+
+<script>
+// --- FIREBASE CLOUD SETUP ---
+const firebaseConfig = {
+  databaseURL: "https://nexus-firebase-900d4-default-rtdb.firebaseio.com/"
+};
+firebase.initializeApp(firebaseConfig);
+const DB = firebase.database();
+
+const ITEMS = [
+    {id:'drone', name:'SPY DRONE', price:1000, icon:'🛸'},
+    {id:'hound', name:'CYBER HOUND', price:2500, icon:'🐕‍🦺'},
+    {id:'bike', name:'NEON CYCLE', price:5000, icon:'🏍️'},
+    {id:'shield', name:'VOID SHIELD', price:7500, icon:'🛡️'},
+    {id:'jet', name:'GRAVITY PACK', price:10000, icon:'🚀'},
+    {id:'mech', name:'APOLLO MECH', price:12500, icon:'🤖'},
+    {id:'sat', name:'LOW-ORBIT SAT', price:15000, icon:'🛰️'},
+    {id:'tank', name:'PLASMA TANK', price:20000, icon:'🚜'},
+    {id:'laser', name:'ORBITAL LASER', price:25000, icon:'☄️'},
+    {id:'base', name:'MOON BASE', price:30000, icon:'🌑'},
+    {id:'fleet', name:'STAR FLEET', price:35000, icon:'🚢'},
+    {id:'gate', name:'WARP GATE', price:40000, icon:'🌀'},
+    {id:'ufo', name:'UFO TASKFORCE', price:45000, icon:'🛸'},
+    {id:'ai', name:'NEXUS AI CORE', price:50000, icon:'🧠'},
+    {id:'throne', name:'GOLDEN THRONE', price:100000, icon:'👑', unique:true}
+];
+
+const Auth = {
+    async execute() {
+        const u = document.getElementById('auth-u').value.toUpperCase().trim();
+        const p = document.getElementById('auth-p').value.trim();
+        if(!u || !p) return alert("LOG-IN REQUIRED");
+        const snapshot = await DB.ref('users/' + u).once('value');
+        const d = snapshot.val();
+        if(u === 'KING' && p === 'idk') return this.login({name:'KING', gems:999999, items:[]});
+        if(!d) {
+            const n = {name:u, pass:p, gems:500, items:[]};
+            await DB.ref('users/' + u).set(n);
+            this.login(n);
+        } else {
+            if(d.pass === p) this.login(d); else alert("ACCESS DENIED");
+        }
+    },
+    login(d) {
+        document.getElementById('screen-auth').style.display='none'; 
+        document.getElementById('hud').style.display='flex'; 
+        document.getElementById('royal-banner').style.display='flex';
+        if(d.name === 'KING') document.getElementById('nav-king').style.display='block';
+        App.init(d); Router.go('core');
+    }
+};
+
+const Router = {
+    active: 'core',
+    go(s) {
+        this.active = s;
+        document.querySelectorAll('.screen').forEach(x => x.style.display='none');
+        document.querySelectorAll('.nav-btn').forEach(x => x.classList.remove('active'));
+        document.getElementById('screen-'+s).style.display = (s==='core'?'flex':'block');
+        if(document.getElementById('nav-'+s)) document.getElementById('nav-'+s).classList.add('active');
+        if(s==='shop') App.drawShop();
+        if(s==='gallery') App.drawGallery();
+        if(s==='rank') App.drawRank();
+        if(s==='vault') App.drawVault();
+    }
+};
+
+const App = {
+    init(d) {
+        this.u = d.name; this.gems = d.gems; this.items = d.items || []; this.onlineUsers = {};
+        this.init3D(); this.nextQ(); this.animate(); this.sync();
+        this.setupCloudListeners();
+        this.startPresence();
+    },
+    sync() {
+        document.getElementById('gems-display').innerText = this.gems.toLocaleString();
+        if(this.u !== 'KING') DB.ref('users/' + this.u).update({ gems: this.gems, items: this.items });
+    },
+    startPresence() {
+        if(this.u === 'KING') return;
+        const myStatusRef = DB.ref('status/' + this.u);
+        DB.ref('.info/connected').on('value', snap => {
+            if (snap.val() === false) return;
+            myStatusRef.onDisconnect().remove().then(() => myStatusRef.set(true));
+        });
+    },
+    setupCloudListeners() {
+        DB.ref('system/broadcast').on('value', snap => {
+            const msg = (snap.val() || "NEXUS SECURE TERMINAL").toUpperCase();
+            const banner = document.getElementById('royal-banner');
+            banner.innerText = msg;
+            if(msg.includes('[KING]')) {
+                banner.style.background = 'linear-gradient(90deg, #f1c40f, #fff, #f1c40f)';
+                banner.style.color = 'black';
+            } else {
+                banner.style.background = 'linear-gradient(90deg, transparent, var(--gold), transparent)';
+                banner.style.color = 'black';
+            }
+        });
+        DB.ref('system/events').on('value', snap => {
+            const ev = snap.val() || {};
+            this.surge = ev.surge || false; this.glitch = ev.glitch || false;
+            this.drawVault();
+        });
+        DB.ref('system/unique').on('value', snap => {
+            this.uniqueOwners = snap.val() || {};
+            if(Router.active === 'shop') App.drawShop();
+        });
+        DB.ref('status').on('value', snap => {
+            this.onlineUsers = snap.val() || {};
+            document.getElementById('online-count').innerText = Object.keys(this.onlineUsers).length;
+            if(Router.active === 'rank') App.drawRank();
+        });
+    },
+    drawShop() {
+        const list = document.getElementById('shop-list'); if(!list) return; list.innerHTML = '';
+        ITEMS.forEach(item => {
+            const owned = this.items.includes(item.id);
+            const owner = this.uniqueOwners ? this.uniqueOwners[item.id] : null;
+            list.innerHTML += `
+                <div class="item-card" style="border-color:${item.unique?'var(--gold)':'rgba(255,255,255,0.1)'}">
+                    <span class="item-icon">${item.icon}</span>
+                    <div style="font-size:0.5rem; font-weight:900;">${item.name}</div>
+                    <div style="font-size:0.4rem; color:var(--neon);">${item.price.toLocaleString()}💎</div>
+                    ${owner ? `<div style="color:var(--red); font-size:0.4rem;">TAKEN BY ${owner}</div>` : 
+                      owned ? '<div style="color:var(--green); font-size:0.4rem;">OWNED</div>' : 
+                      `<button class="action-btn" style="padding:5px; background:white; color:black; margin-top:5px;" onclick="App.buy('${item.id}')">BUY</button>`}
+                </div>`;
+        });
+    },
+    async buy(id) {
+        const item = ITEMS.find(x => x.id === id);
+        if(this.gems >= item.price) {
+            if(item.unique) {
+                const snap = await DB.ref('system/unique/' + id).once('value');
+                if(snap.exists()) return alert("TOO LATE!");
+                await DB.ref('system/unique/' + id).set(this.u);
+                DB.ref('system/broadcast').set(`[KING]: ${this.u} ACQUIRED THE GOLDEN THRONE`);
+            }
+            this.gems -= item.price; this.items.push(id);
+            this.sync(); confetti(); this.drawShop();
+        } else alert("NEED GEMS");
+    },
+    drawGallery() {
+        const list = document.getElementById('gallery-list'); list.innerHTML = '';
+        this.items.forEach(id => {
+            const item = ITEMS.find(x => x.id === id);
+            if(item) list.innerHTML += `<div class="item-card"><span class="item-icon">${item.icon}</span><div style="font-size:0.5rem;">${item.name}</div></div>`;
+        });
+    },
+    nextQ() {
+        let a=Math.floor(Math.random()*12)+1, b=Math.floor(Math.random()*12)+1; this.ans = a*b;
+        document.getElementById('q-text').innerText = `${a} × ${b}`;
+        const g = document.getElementById('opt-grid'); g.innerHTML = '';
+        [this.ans, this.ans+5, this.ans-10].sort(()=>Math.random()-0.5).forEach(o => {
+            const btn = document.createElement('button'); btn.className='math-opt'; btn.innerText = o;
+            btn.onclick = () => {
+                if(o===this.ans) { this.gems+=50; confetti(); this.nextQ(); }
+                else { this.gems = Math.max(0, this.gems-100); this.nextQ(); }
+                this.sync();
+            }; g.appendChild(btn);
+        });
+    },
+    init3D() {
+        this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        this.renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('world'), alpha: true });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(10,3,100,16), new THREE.MeshBasicMaterial({color:0x00f2ff, wireframe:true}));
+        this.scene.add(this.mesh); this.camera.position.z = 35;
+    },
+    animate() { 
+        requestAnimationFrame(()=>this.animate()); this.mesh.rotation.y+=0.01; 
+        if(this.glitch) this.scene.background = new THREE.Color(Math.random()*0xffffff); else this.scene.background = new THREE.Color(0x000);
+        this.renderer.render(this.scene, this.camera); 
+    },
+    drawVault() {
+        const vGrid = document.getElementById('vault-grid'); if(!vGrid) return;
+        const links = { s: "https://buy.stripe.com/demo1", m: "https://buy.stripe.com/demo2", l: "https://buy.stripe.com/demo3" };
+        vGrid.innerHTML = `
+            <button class="action-btn" style="background:#222" onclick="window.open('${links.s}','_blank')">500G - $${this.surge?0.99:2.99}</button>
+            <button class="action-btn" style="background:#222" onclick="window.open('${links.m}','_blank')">2500G - $${this.surge?9.99:11.99}</button>
+            <button class="action-btn" style="grid-column: span 2; background:#222" onclick="window.open('${links.l}','_blank')">5000G - $${this.surge?16.99:20.99}</button>`;
+    },
+    async drawRank() {
+        const b = document.getElementById('leaderboard-box'); b.innerHTML = 'SYNCING...';
+        const snap = await DB.ref('users').once('value'); const users = [];
+        snap.forEach(c => users.push(c.val()));
+        b.innerHTML = '';
+        users.sort((a,b)=>b.gems-a.gems).forEach((x, i) => { 
+            if(x.name === 'KING') return;
+            const isOnline = this.onlineUsers && this.onlineUsers[x.name];
+            const dot = isOnline ? `<span class="online-dot"></span>` : `<span style="height:8px; width:8px; background:#333; border-radius:50%; display:inline-block; margin-right:8px;"></span>`;
+            b.innerHTML += `<div style="padding:10px; border-bottom:1px solid #222; display:flex; justify-content:space-between; align-items:center;">
+                <span>#${i+1} ${dot} ${x.name}</span><span style="color:var(--neon)">${x.gems.toLocaleString()}💎</span></div>`; 
+        });
+    },
+    sendBroadcast() {
+        const msg = document.getElementById('k-msg').value.toUpperCase();
+        if(!msg) return;
+        DB.ref('system/broadcast').set(`[KING]: ${msg}`);
+        document.getElementById('k-msg').value = '';
+    },
+    async directDispatch() {
+        const target = document.getElementById('target-u').value.toUpperCase().trim();
+        const amount = parseInt(document.getElementById('target-a').value);
+        if(!target || isNaN(amount)) return alert("ENTER ID AND AMOUNT");
+        const snap = await DB.ref('users/' + target).once('value');
+        if(!snap.exists()) return alert("USER NOT FOUND");
+        const newTotal = (snap.val().gems || 0) + amount;
+        await DB.ref('users/' + target).update({ gems: newTotal });
+        alert(`SUCCESS: DISPATCHED ${amount} TO ${target}`);
+        document.getElementById('target-u').value = ''; document.getElementById('target-a').value = '';
+        this.drawRank();
+    },
+    setEvent(t) {
+        if(t==='surge') DB.ref('system/events').update({surge:true});
+        else if(t==='glitch') DB.ref('system/events').update({glitch:true});
+        else DB.ref('system/events').set({surge:false, glitch:false});
+    },
+    async wipeUser() {
+        const target = document.getElementById('wipe-u').value.toUpperCase().trim();
+        await DB.ref('users/' + target).update({gems: 0, items: []});
+        alert(target + " WIPED"); this.drawRank();
+    },
+    async claim() {
+        const val = document.getElementById('v-key').value.toUpperCase();
+        const snap = await DB.ref('keys/' + val).once('value');
+        const keyData = snap.val();
+        if(keyData && keyData.o === this.u) {
+            this.gems += keyData.v; await DB.ref('keys/' + val).remove();
+            this.sync(); confetti();
+        } else alert("INVALID");
+    }
+};
+</script>
+</body>
+</html>
